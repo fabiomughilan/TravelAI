@@ -1,33 +1,11 @@
-# AI Trip Planner Backend
+# Backend
 
-## Setup
-
-1.  **Create Virtual Environment** (if not exists):
-    ```powershell
-    python -m venv venv
-    ```
-
-2.  **Activate Virtual Environment**:
-    -   **Windows (PowerShell)**:
-        ```powershell
-        .\venv\Scripts\Activate
-        ```
-    -   **Mac/Linux**:
-        ```bash
-        source venv/bin/activate
-        ```
-
-3.  **Install Dependencies**:
-    ```powershell
-    pip install -r requirements.txt
-    ```
-
-## Running the Server
-
-Once the virtual environment is activated:
+FastAPI + LangGraph. See the [root README](../README.md) for architecture, setup and the API.
 
 ```powershell
+python -m venv .venv ; .\.venv\Scripts\activate
+pip install -r requirements-dev.txt
+copy .env.example .env
 uvicorn app.main:app --reload
+pytest -q
 ```
-
-The API will be available at `http://localhost:8000`.

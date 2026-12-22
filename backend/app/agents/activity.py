@@ -1,20 +1,8 @@
-from typing import Dict
-from app.core.state import TripState
-from app.services.mock_apis import search_activities
+from ..core.state import TripState
+from ..services.providers import get_provider
 
-def activity_node(state: TripState) -> Dict:
-    """
-    Searches for activity options based on preferences.
-    """
-    prefs = state.get('user_preferences', {})
-    destination = prefs.get('destination')
-    interests = prefs.get('interests', [])
-    
-    if not destination:
-        return {"activity_options": []}
-    
-    activities = search_activities(destination, interests)
-    
-    return {
-        "activity_options": activities
-    }
+
+def activity_node(state: TripState) -> dict:
+    p = state.get("user_preferences") or {}
+    dest = p.get("destination")
+    return {"activity_options": get_provider().search_activities(dest, p.get("interests") or []) if dest else []}
