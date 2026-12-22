@@ -1,39 +1,41 @@
 import { create } from 'zustand';
-import { Node, Edge } from 'reactflow';
+import type { Packages } from './types';
 
-export type Message = {
-  id: string;
-  role: 'user' | 'ai';
-  content: string;
-};
+export type Message = { id: string; role: 'user' | 'ai'; content: string };
+export type View = 'packages' | 'itinerary' | 'canvas';
+
+const WELCOME: Message = { id: '1', role: 'ai', content: 'Hello! I am your AI trip planner. Where would you like to go?' };
 
 interface ChatState {
   messages: Message[];
   isLoading: boolean;
   input: string;
-  nodes: Node[];
-  edges: Edge[];
+  packages: Packages | null;
+  selectedPackage: string;
+  recommended: string | null;
+  view: View;
   setInput: (input: string) => void;
   addMessage: (message: Message) => void;
   setLoading: (isLoading: boolean) => void;
-  setGraph: (nodes: Node[], edges: Edge[]) => void;
+  setTrip: (packages: Packages, recommended: string) => void;
+  selectPackage: (name: string, view?: View) => void;
+  setView: (view: View) => void;
+  reset: () => void;
 }
 
 export const useChatStore = create<ChatState>((set) => ({
-  messages: [
-    {
-      id: '1',
-      role: 'ai',
-      content: 'Hello! I am your AI Trip Planner. Where would you like to go?',
-    },
-  ],
+  messages: [WELCOME],
   isLoading: false,
   input: '',
-  nodes: [],
-  edges: [],
+  packages: null,
+  selectedPackage: 'standard',
+  recommended: null,
+  view: 'packages',
   setInput: (input) => set({ input }),
-  addMessage: (message) =>
-    set((state) => ({ messages: [...state.messages, message] })),
+  addMessage: (message) => set((s) => ({ messages: [...s.messages, message] })),
   setLoading: (isLoading) => set({ isLoading }),
-  setGraph: (nodes, edges) => set({ nodes, edges }),
+  setTrip: (packages, recommended) => set({ packages, recommended, selectedPackage: recommended, view: 'packages' }),
+  selectPackage: (name, view) => set((s) => ({ selectedPackage: name, view: view ?? s.view })),
+  setView: (view) => set({ view }),
+  reset: () => set({ messages: [WELCOME], isLoading: false, input: '', packages: null, recommended: null, selectedPackage: 'standard', view: 'packages' }),
 }));

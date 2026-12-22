@@ -1,34 +1,22 @@
 import { memo, ReactNode } from 'react';
 import { Handle, Position } from 'reactflow';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 
 interface BaseNodeProps {
-  data: {
-    label: string;
-    icon?: ReactNode;
-    description?: string;
-  };
+  data: { label: string; icon?: ReactNode; description?: string };
   selected?: boolean;
   className?: string;
 }
 
-export const BaseNode = memo(({ data, selected, className }: BaseNodeProps) => {
-  return (
-    <Card className={cn("w-64 shadow-md transition-all", selected && "ring-2 ring-primary", className)}>
-      <CardHeader className="p-4 pb-2 flex flex-row items-center gap-2 space-y-0">
-        {data.icon && <div className="text-primary">{data.icon}</div>}
-        <CardTitle className="text-sm font-medium">{data.label}</CardTitle>
-      </CardHeader>
-      {data.description && (
-        <CardContent className="p-4 pt-0 text-xs text-muted-foreground">
-          {data.description}
-        </CardContent>
-      )}
-      <Handle type="target" position={Position.Top} className="w-3 h-3 bg-muted-foreground" />
-      <Handle type="source" position={Position.Bottom} className="w-3 h-3 bg-muted-foreground" />
-    </Card>
-  );
-});
-
+export const BaseNode = memo(({ data, selected, className }: BaseNodeProps) => (
+  <div className={cn('w-64 rounded-2xl bg-gradient-to-br from-ocean to-ocean-dark p-4 text-white shadow-lg', selected && 'ring-2 ring-coral', className)}>
+    <div className="flex items-center gap-2">
+      {data.icon && <div className="rounded-lg bg-white/15 p-1.5">{data.icon}</div>}
+      <h3 className="font-display text-base font-semibold leading-tight">{data.label}</h3>
+    </div>
+    {data.description && <p className="mt-1.5 text-xs text-white/80">{data.description}</p>}
+    <Handle type="target" position={Position.Top} className="!h-3 !w-3 !border-2 !border-white !bg-coral" />
+    <Handle type="source" position={Position.Bottom} className="!h-3 !w-3 !border-2 !border-white !bg-coral" />
+  </div>
+));
 BaseNode.displayName = 'BaseNode';

@@ -1,314 +1,105 @@
 "use client";
 
-import { Send, Bot, User } from "lucide-react";
+import { Bot, Send, Sparkles, User } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { useChat } from "@/lib/useChat";
 import { useChatStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
-import { sendMessage } from "@/lib/api";
-import { useEffect, useRef, useState } from "react";
 
-import dagre from 'dagre';
-
-
-
-const getLayoutedElements = (nodes: any[], edges: any[]) => {
-  const dagreGraph = new dagre.graphlib.Graph();
-  dagreGraph.setDefaultEdgeLabel(() => ({}));
-
-  const nodeWidth = 400;
-  const nodeHeight = 200; // Approximate height
-
-  dagreGraph.setGraph({ rankdir: 'LR' });
-
-  nodes.forEach((node) => {
-    dagreGraph.setNode(node.id, { width: nodeWidth, height: nodeHeight });
-  });
-
-  edges.forEach((edge) => {
-    dagreGraph.setEdge(edge.source, edge.target);
-  });
-
-  dagre.layout(dagreGraph);
-
-  const layoutedNodes = nodes.map((node) => {
-    const nodeWithPosition = dagreGraph.node(node.id);
-    return {
-      ...node,
-      position: {
-        x: nodeWithPosition.x - nodeWidth / 2,
-        y: nodeWithPosition.y - nodeHeight / 2,
-      },
-    };
-  });
-
-  return { nodes: layoutedNodes, edges };
-};
-
-
+const IDEAS = [
+  "3 days in Goa from Mumbai, beaches and food",
+  "Weekend in Jaipur for 2, heritage, medium budget",
+  "5 days in Kerala from Bengaluru, nature",
+];
 
 export function ChatInterface() {
-  const { messages, input, setInput, addMessage, isLoading, setLoading, setGraph } = useChatStore();
-  const scrollRef = useRef<HTMLDivElement>(null);
-  
-  const [packages, setPackages] = useState<any>(null);
-  const [selectedPackage, setSelectedPackage] = useState<string>('standard');
+  const { messages, input, setInput, isLoading } = useChatStore();
+  const send = useChat();
+  const endRef = useRef<HTMLDivElement>(null);
 
-  // Auto-scroll to bottom
   useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollIntoView({ behavior: "smooth" });
-    }
-  }, [messages]);
-
-  // Update graph when package selection changes
-  useEffect(() => {
-    if (packages && packages[selectedPackage]) {
-        renderGraph(packages[selectedPackage]);
-    }
-  }, [selectedPackage, packages]);
-
-  const renderGraph = (itinerary: any) => {
-    if (!itinerary) return;
-    
-    const rawNodes: any[] = [];
-    const rawEdges: any[] = [];
-
-    // Start Node
-    rawNodes.push({
-        id: 'start',
-        type: 'trip',
-        data: { label: itinerary.title || 'Trip Start', description: 'Itinerary Generated' },
-        position: { x: 0, y: 0 }
-    });
-
-    // Transport Node
-    if (itinerary.transport) {
-        rawNodes.push({
-            id: 'transport',
-            type: 'transport',
-            data: { 
-                label: `Transport: ${itinerary.transport.type}`, 
-                description: `${itinerary.transport.provider} (${itinerary.transport.price})`,
-                type: itinerary.transport.type,
-                price: itinerary.transport.price,
-                duration: itinerary.transport.duration,
-                return_departure: itinerary.transport.return_departure,
-                return_arrival: itinerary.transport.return_arrival,
-                return_duration: itinerary.transport.return_duration
-            },
-            position: { x: 0, y: 0 }
-        });
-        rawEdges.push({ id: 'e-start-transport', source: 'start', target: 'transport' });
-    }
-
-    // Hotel Node
-    if (itinerary.hotel) {
-        rawNodes.push({
-            id: 'hotel',
-            type: 'hotel',
-            data: { 
-                label: itinerary.hotel.name, 
-                description: `${itinerary.hotel.rating} stars`,
-                rating: itinerary.hotel.rating,
-                price: itinerary.hotel.price_per_night,
-                image: itinerary.hotel.image
-            },
-            position: { x: 0, y: 0 }
-        });
-        if (itinerary.transport) {
-            rawEdges.push({ id: 'e-transport-hotel', source: 'transport', target: 'hotel' });
-        } else {
-            rawEdges.push({ id: 'e-start-hotel', source: 'start', target: 'hotel' });
-        }
-    }
-
-    // Daily Activities
-    let previousNodeId = 'hotel';
-    if (itinerary.daily_plan) {
-        itinerary.daily_plan.forEach((day: any, index: number) => {
-            const dayId = `day-${day.day}`;
-            rawNodes.push({
-                id: dayId,
-                type: 'day',
-                data: { 
-                    label: `Day ${day.day}: ${day.theme}`, 
-                    description: day.theme,
-                    activities: day.activities.map((a: any) => a.name),
-                    morning: day.morning,
-                    afternoon: day.afternoon,
-                    evening: day.evening,
-                    image: day.image
-                },
-                position: { x: 0, y: 0 }
-            });
-            rawEdges.push({ id: `e-${previousNodeId}-${dayId}`, source: previousNodeId, target: dayId });
-            previousNodeId = dayId;
-        });
-    }
-
-    const { nodes: layoutedNodes, edges: layoutedEdges } = getLayoutedElements(rawNodes, rawEdges);
-    setGraph(layoutedNodes, layoutedEdges);
-  };
-
-  const handleSend = async () => {
-    if (!input.trim()) return;
-
-    const userMessage = {
-      id: Date.now().toString(),
-      role: 'user' as const,
-      content: input,
-    };
-
-    addMessage(userMessage);
-    setInput('');
-    setLoading(true);
-
-    try {
-      const data = await sendMessage(input);
-      
-      const aiMessage = {
-        id: (Date.now() + 1).toString(),
-        role: 'ai' as const,
-        content: data.response,
-      };
-      addMessage(aiMessage);
-
-      // Handle packages
-      if (data.state?.packages) {
-        setPackages(data.state.packages);
-        setSelectedPackage('standard'); // Default
-        // Render standard package immediately
-        renderGraph(data.state.packages['standard']);
-      } else if (data.state?.final_itinerary) {
-         // Fallback for non-package responses
-         renderGraph(data.state.final_itinerary);
-      }
-
-    } catch (error) {
-      console.error(error);
-      addMessage({
-        id: (Date.now() + 1).toString(),
-        role: 'ai',
-        content: "Sorry, I encountered an error communicating with the server.",
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
+    endRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, isLoading]);
 
   return (
-    <div className="flex flex-col h-full relative bg-white/5 backdrop-blur-sm border-r border-white/10">
-      {/* Header */}
-      <div className="p-6 border-b border-white/10 flex flex-col gap-4 bg-white/5 backdrop-blur-md">
-        <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-full bg-gradient-to-br from-primary to-purple-600 flex items-center justify-center shadow-lg shadow-primary/20">
-            <Bot className="h-6 w-6 text-white" />
-            </div>
-            <div>
-            <h2 className="font-semibold text-lg text-foreground">Trip Assistant</h2>
-            <p className="text-xs text-muted-foreground">AI Travel Specialist</p>
-            </div>
+    <div className="flex h-full flex-col">
+      <div className="flex items-center gap-3 border-b border-border px-5 py-4">
+        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-coral/15 text-coral">
+          <Sparkles className="h-4 w-4" />
         </div>
-        
-        {/* Package Selector */}
-        {packages && (
-            <div className="flex p-1 bg-black/20 rounded-lg backdrop-blur-sm border border-white/5">
-                {['budget', 'standard', 'premium'].map((pkg) => (
-                    <button
-                        key={pkg}
-                        onClick={() => setSelectedPackage(pkg)}
-                        className={cn(
-                            "flex-1 px-3 py-1.5 text-xs font-medium rounded-md transition-all capitalize",
-                            selectedPackage === pkg 
-                                ? "bg-primary text-white shadow-lg shadow-primary/20" 
-                                : "text-gray-400 hover:text-white hover:bg-white/5"
-                        )}
-                    >
-                        {pkg}
-                    </button>
-                ))}
-            </div>
-        )}
+        <div>
+          <h2 className="font-display text-base font-semibold text-ink">Trip assistant</h2>
+          <p className="text-xs text-muted-foreground">Tell me where, when and what you love</p>
+        </div>
       </div>
 
-      {/* Messages */}
-      <ScrollArea className="flex-1 p-6">
-        <div className="space-y-6 pb-4">
-          {messages.map((msg) => (
-            <div
-              key={msg.id}
-              className={cn(
-                "flex w-full gap-3",
-                msg.role === "user" ? "flex-row-reverse" : "flex-row"
-              )}
-            >
-              <div className={cn(
-                "h-8 w-8 rounded-full flex items-center justify-center shrink-0",
-                msg.role === "user" ? "bg-primary/20" : "bg-white/10"
-              )}>
-                {msg.role === "user" ? <User className="h-4 w-4" /> : <Bot className="h-4 w-4" />}
+      <ScrollArea className="flex-1 px-5">
+        <div className="space-y-4 py-5">
+          {messages.map((m) => (
+            <div key={m.id} className={cn("flex gap-2.5", m.role === "user" && "flex-row-reverse")}>
+              <div className={cn("mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full",
+                m.role === "user" ? "bg-ocean/15 text-ocean" : "bg-sand text-coral")}>
+                {m.role === "user" ? <User className="h-3.5 w-3.5" /> : <Bot className="h-3.5 w-3.5" />}
               </div>
-              
-              <div
-                className={cn(
-                  "relative px-5 py-3 text-sm shadow-md max-w-[80%]",
-                  msg.role === "user"
-                    ? "bg-gradient-to-br from-primary to-purple-600 text-white rounded-2xl rounded-tr-sm"
-                    : "bg-white/80 dark:bg-white/10 backdrop-blur-md text-foreground border border-white/20 rounded-2xl rounded-tl-sm"
-                )}
-              >
-                {msg.content}
+              <div className={cn("max-w-[82%] px-4 py-2.5 text-sm leading-relaxed",
+                m.role === "user"
+                  ? "rounded-2xl rounded-tr-md bg-ocean text-white shadow-sm"
+                  : "rounded-2xl rounded-tl-md border border-border bg-sand/70 text-ink")}>
+                {m.content}
               </div>
             </div>
           ))}
-          
-          {isLoading && (
-             <div className="flex w-full gap-3">
-               <div className="h-8 w-8 rounded-full bg-white/10 flex items-center justify-center shrink-0">
-                 <Bot className="h-4 w-4" />
-               </div>
-               <div className="bg-white/5 backdrop-blur-md px-5 py-3 rounded-2xl rounded-tl-sm border border-white/10">
-                 <div className="flex gap-1">
-                   <span className="w-2 h-2 bg-primary/50 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-                   <span className="w-2 h-2 bg-primary/50 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-                   <span className="w-2 h-2 bg-primary/50 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
-                 </div>
-               </div>
-             </div>
+
+          {messages.length === 1 && !isLoading && (
+            <div className="flex flex-wrap gap-2 pl-9">
+              {IDEAS.map((idea) => (
+                <button key={idea} onClick={() => send(idea)}
+                  className="rounded-full border border-ocean/25 bg-white px-3 py-1.5 text-left text-xs text-ocean transition hover:border-ocean hover:bg-ocean hover:text-white">
+                  {idea}
+                </button>
+              ))}
+            </div>
           )}
-          <div ref={scrollRef} />
+
+          {isLoading && (
+            <div className="flex gap-2.5">
+              <div className="mt-0.5 flex h-7 w-7 items-center justify-center rounded-full bg-sand text-coral"><Bot className="h-3.5 w-3.5" /></div>
+              <div className="flex items-center gap-1 rounded-2xl rounded-tl-md border border-border bg-sand/70 px-4 py-3" aria-label="Planning your trip">
+                {[0, 150, 300].map((d) => (
+                  <span key={d} className="h-2 w-2 animate-bounce rounded-full bg-ocean/60" style={{ animationDelay: `${d}ms` }} />
+                ))}
+                <span className="ml-2 text-xs text-muted-foreground">Planning...</span>
+              </div>
+            </div>
+          )}
+          <div ref={endRef} />
         </div>
       </ScrollArea>
 
-      {/* Input Area */}
-      <div className="p-6 bg-gradient-to-t from-background/80 to-transparent backdrop-blur-sm">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            handleSend();
-          }}
-          className="relative flex items-center"
-        >
+      <form
+        onSubmit={(e) => { e.preventDefault(); send(input); }}
+        className="border-t border-border p-4"
+      >
+        <div className="relative flex items-center">
           <Input
             placeholder="Describe your dream trip..."
             value={input}
             onChange={(e) => setInput(e.target.value)}
             disabled={isLoading}
-            className="pr-12 h-14 rounded-full bg-white/10 border-white/20 backdrop-blur-md shadow-inner focus-visible:ring-primary/50 text-base px-6"
+            maxLength={2000}
+            aria-label="Message"
+            className="h-12 rounded-full border-border bg-sand/60 pl-5 pr-14 text-sm shadow-none focus-visible:ring-ocean/40"
           />
-          <Button 
-            type="submit" 
-            size="icon" 
-            disabled={isLoading || !input.trim()}
-            className="absolute right-2 h-10 w-10 rounded-full bg-primary hover:bg-primary/90 shadow-lg shadow-primary/25 transition-all hover:scale-105"
-          >
+          <Button type="submit" size="icon" disabled={isLoading || !input.trim()}
+            className="absolute right-1.5 h-9 w-9 rounded-full bg-coral text-white shadow-md shadow-coral/30 hover:bg-coral/90">
             <Send className="h-4 w-4" />
             <span className="sr-only">Send</span>
           </Button>
-        </form>
-      </div>
+        </div>
+      </form>
     </div>
   );
 }
